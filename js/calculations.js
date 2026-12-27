@@ -20,10 +20,31 @@ export function valuesForAmount(per100, amount) {
   };
 }
 
-// Rounding is for the screen only. 7.2 stays 7.2 and 42.0 becomes 42.
-export function formatKcal(value) {
-  return String(Math.round(value));
+// Energy from macros: about 4 kcal per gram of protein, 9 of fat and 4 of carbs.
+export function kcalFromMacros({ protein, fat, carbs }) {
+  return protein * 4 + fat * 9 + carbs * 4;
 }
+
+export function totalOf(entries) {
+  const total = { kcal: 0, protein: 0, fat: 0, carbs: 0 };
+  for (const entry of entries) {
+    const values = valuesForAmount(entry.per100, entry.amount);
+    for (const key of Object.keys(total)) total[key] += values[key];
+  }
+  return total;
+}
+
+// How full a progress bar is, from 0 to 1. It stays full when over the target.
+export function progress(value, target) {
+  return Math.min(value / target, 1);
+}
+
+// Rounding is for the screen only. 1187.6 becomes 1,188.
+export function formatWhole(value) {
+  return Math.round(value).toLocaleString("en-AU");
+}
+
+// 7.2 stays 7.2 and 42.0 becomes 42.
 
 export function formatGrams(value) {
   return String(Math.round(value * 10) / 10);
@@ -47,13 +68,44 @@ export function timeOf(localDateTime) {
   return localDateTime.slice(11, 16);
 }
 
-export function formatDay(day) {
+function toDate(day) {
   const [year, month, dayOfMonth] = day.split("-").map(Number);
-  return new Date(year, month - 1, dayOfMonth).toLocaleDateString("en-AU", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
+  return new Date(year, month - 1, dayOfMonth);
+}
+
+// "2026-12-27" becomes "Sunday 27 Dec".
+export function formatDay(day) {
+  const options = { weekday: "long", day: "numeric", month: "short" };
+  return toDate(day).toLocaleDateString("en-AU", options).replace(",", "");
+}
+
+export function formatWeekday(day) {
+  return toDate(day).toLocaleDateString("en-AU", { weekday: "short" });
+}
+
+export function addDays(day, count) {
+  const date = toDate(day);
+  date.setDate(date.getDate() + count);
+  return dayOf(toLocalDateTime(date));
+}
+
+// The days to choose from, oldest first and ending today:
+// four weeks, or back to the first entry if that is longer ago.
+export function daysToShow(entries, today) {
+  let first = addDays(today, -27);
+  for (const entry of entries) {
+    if (dayOf(entry.eatenAt) < first) first = dayOf(entry.eatenAt);
+  }
+  const days = [];
+  for (let day = first; day <= today; day = addDays(day, 1)) days.push(day);
+  return days;
+}
+
+// A picked time belongs to the day on screen. With no picked time, food logged
+// on today's page gets the real date too, in case midnight has just passed.
+export function chooseEatenAt({ day, isToday, pickedTime, now }) {
+  if (pickedTime) return `${day}T${pickedTime}`;
+  return isToday ? now : `${day}T${timeOf(now)}`;
 }
 
 export function entriesForDay(entries, day) {
@@ -95,22 +147,29 @@ export function readAmount(text) {
   return result;
 }
 
-// Checks what was typed for a new food.
-// Returns { food, errors }. food is null if anything is wrong.
-export function readFood(typed) {
+// Checks the label values. Returns { per100, errors }.
+// per100 is null if anything is wrong.
+export function readPer100(typed) {
   const errors = {};
-  const name = typed.name.trim();
-  if (name === "") errors.name = "Fill this in";
-
   const numbers = {};
   for (const field of ["energy", "protein", "fat", "carbs"]) {
     const result = readNumber(typed[field]);
     if (result.error) errors[field] = result.error;
     numbers[field] = result.value;
   }
-  if (Object.keys(errors).length > 0) return { food: null, errors };
+  if (Object.keys(errors).length > 0) return { per100: null, errors };
 
   const { energy, protein, fat, carbs } = numbers;
   const kcal = typed.energyUnit === "kJ" ? kjToKcal(energy) : energy;
-  return { food: { name, unit: typed.unit, per100: { kcal, protein, fat, carbs } }, errors };
+  return { per100: { kcal, protein, fat, carbs }, errors };
+}
+
+// Checks what was typed for a new food.
+// Returns { food, errors }. food is null if anything is wrong.
+export function readFood(typed) {
+  const { per100, errors } = readPer100(typed);
+  const name = typed.name.trim();
+  if (name === "") errors.name = "Fill this in";
+  if (Object.keys(errors).length > 0) return { food: null, errors };
+  return { food: { name, unit: typed.unit, per100 }, errors };
 }
