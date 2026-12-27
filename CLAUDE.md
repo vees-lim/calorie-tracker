@@ -6,9 +6,9 @@ This is a personal calorie tracker. The owner is learning to build software with
 
 1. Build one feature at a time, in the order listed in `SPEC.md`.
 2. Before each feature or change, list what will change, including screens and cases the owner did not mention. Then wait for the owner to say "go". A question or a comment is not a go.
-3. After each feature, explain what changed in plain language: which files, what each part does, and why it was done that way. Use an analogy for technical ideas.
-4. Then ask the owner to say it back in their own words. If the explanation has gaps, explain again a different way. Do not start the next feature until they can explain this one.
-5. The owner writes two or three lines in `LEARNED.md` after each feature. Check those lines against the code and correct anything wrong. Do not write them for the owner.
+3. After each feature, explain what changed in plain language: which files, what each part does, and why it was done that way. Use an analogy for technical ideas, and explain a technical word the first time it comes up. Say what is done, what is next, and what the owner needs to do.
+4. Do not quiz the owner about the app. Quizzes are about learning AI. Put them at the end of a reply that already answers something else, under the word "Quiz". The owner replies with "Answer Quiz". Never hold up a feature for a quiz, and keep real questions clearly separate from it.
+5. `LEARNED.md` is for what the owner learns about working with AI. The owner writes it, when they want to. Check what they write and correct anything wrong. Do not write it for them.
 6. Commit after each working feature, with a message that says what it does.
 
 ## Honesty
