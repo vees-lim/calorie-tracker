@@ -10,10 +10,11 @@
 
 | Step | Feature | Done when |
 |---|---|---|
-| 1A.1 | Add a food by hand and log it | An entry shows on Today with the right macros |
-| 1A.2 | Today: totals, edit, delete, other days | A full day can be logged and corrected |
+| 1A.1 | Add a food by hand and log it, or pick a saved food | An entry shows on Today with the right macros |
+| 1A.1b | Put online with GitHub Pages | It opens in Chrome on the phone |
+| 1A.2 | Today: totals, edit, delete, other days, edit a saved food, rough meals, amounts by slice or spoon | A full day can be logged and corrected, including a meal out |
 | 1A.3 | Settings: targets, backup, restore | A backup restores everything after the data is cleared |
-| 1A.4 | Put online, add to home screen, open offline | It opens on the phone in flight mode |
+| 1A.4 | Add to home screen, open offline | It opens on the phone in flight mode |
 | 1B.1 | Barcode scan and lookup | A known product fills in its values |
 | 1B.2 | Barcode not found | Values typed once are found on the next scan |
 | 1B.3 | Pantry test | 10 real items scanned and the results written down |
@@ -21,19 +22,33 @@
 ## Screens
 
 ```
-TODAY   Sun 27 Dec              < >
-kcal 0/1816  P 0/156  F 0/60  C 0/161
+TODAY
+SUN, 27 DEC
+[strip of days]                      (1A.2)
+kcal 0/1816  P 0/156  F 0/60  C 0/161 (1A.2)
 ------------------------------------
-12:42  Pork mince            200 g
-       262 kcal  42P 10F 2C
+12:42  Pork mince
+       262 kcal  42P 10F 2C - 200 g
 ------------------------------------
-      [Scan]        [+ Add food]
+[Search saved foods   (scan 1B.1)] [+]
 
-ADD FOOD
-Saved foods  [search______]
-or new:  Name [______]
-Per 100 [g|ml]  kcal __ P __ F __ C __
-Amount [___]    Time [now]
+SAVED FOODS (from the search bar)
+[search______]
+Pork mince       131 kcal per 100 g
+[Type a new food]
+
+ADD FOOD (from +, or after picking a saved food)
+Name [______]
+Per 100 [g|ml]
+Energy [____] [kJ|kcal]   = __ kcal
+P __ F __ C __
+Amount [___]    When [now]
+[Log it]  [Cancel]
+
+ROUGH MEAL (1A.2)
+Name [______]
+[Light 500] [Normal 800] [Big 1100]
+or kcal [____]    P/F/C optional
 [Log it]
 
 SCAN
@@ -49,16 +64,21 @@ Targets  kcal __  P __  F __  C __
 ## Data
 
 - **Food:** id, name, barcode (optional), unit (g or ml), kcal, protein, fat and carbs per 100, source (typed or Open Food Facts).
-- **Log entry:** id, food id, food name, amount, unit, date and time, and its own copy of the per-100 values.
+- **Log entry:** id, food id, food name, amount, unit, local date and time as written (such as `2026-12-27T12:42`), and its own copy of the per-100 values.
+- **Slices and spoons (1A.2):** a food can have an optional named portion, such as 1 slice = 40 g. Entries still store g or ml.
+- **Rough meal (1A.2):** name, kcal, date and time. Macros are optional.
 - **Targets:** kcal, protein, fat, carbs. Starting values: 1816, 156, 60, 161.
 
 ## Rules
 
 - Entry value = per-100 value x amount / 100. Store full precision and round only on screen.
-- Time is stamped when the entry is saved, not when the form opens. The owner can change it.
-- A day runs from midnight to midnight in the phone's local time, never UTC.
+- Time is stamped when the entry is saved, not when the form opens. The owner can pick another date and time, and the picked date decides which day it belongs to.
+- A day runs from midnight to midnight in the phone's local time, never UTC. Travelling does not move past entries.
 - Editing a saved food does not change past entries.
-- Protein, fat, carbs, kcal, name and amount are required. Zero is allowed for nutrients. Blank is not treated as zero.
+- Protein, fat, carbs, kcal, name and amount are required. Zero is allowed for nutrients. Blank is not treated as zero. Negative numbers are rejected, and the amount must be above zero.
+- Energy can be typed in kJ or kcal. It starts on kJ and remembers the last choice. The app always stores kcal, and kcal = kJ / 4.184. Show the kcal result, with no extra prompts.
+- Two saved foods cannot have the same name. Capital letters are ignored.
+- A rough meal needs only a name and kcal (1A.2). Its unknown macros show as "–", never zero. The entry and that day's totals are marked `~`.
 - Restore shows what is in the file and asks before replacing current data.
 
 ## Barcode lookup
@@ -93,6 +113,10 @@ Targets  kcal __  P __  F __  C __
 - [ ] Day over target
 - [ ] Entries at 23:59 and 00:01 land on the right days
 - [ ] Edit the amount, time and date of an old entry
+- [ ] Pick a saved food and log it again without retyping it
+- [ ] Type energy in kJ and in kcal
+- [ ] Log a rough meal with no macros
+- [ ] Log by slice or spoon
 - [ ] Decimal amounts, blank fields, zero and negative numbers
 - [ ] Editing a saved food leaves past entries unchanged
 - [ ] Close and reopen the app: nothing is lost

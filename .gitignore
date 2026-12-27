@@ -1,0 +1,12 @@
+# Food log backups made by the app. This repository is public.
+calorie-backup-*.json
+
+# Passwords and keys
+.env
+.env.*
+*.key
+*.pem
+
+# Tools and phone/computer clutter
+node_modules/
+.DS_Store
