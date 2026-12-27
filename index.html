@@ -3,29 +3,55 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#121212">
+  <meta name="theme-color" content="#eef3f1">
   <title>Calorie tracker</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
   <!-- Only one of these three sections is visible at a time. js/app.js swaps them. -->
+  <!-- The icons (svg) are from Lucide. See licences/lucide.txt. -->
 
-  <main id="today-screen">
-    <h1 id="today-heading"></h1>
-    <p id="message" class="message" role="status" hidden></p>
-    <ol id="entry-list" class="entry-list"></ol>
-    <p id="empty-day" class="empty" hidden>Nothing logged yet</p>
+  <main id="day-screen">
+    <h1 id="day-heading"></h1>
+    <p id="message" class="message" role="alert" hidden>Your saved data can't be read. Nothing has been changed or deleted.</p>
+
+    <div id="day-content" hidden>
+      <div id="day-strip" class="day-strip"></div>
+
+      <section class="totals" aria-label="Daily totals">
+        <div class="kcal-row">
+          <div><strong id="kcal-left"></strong><span id="kcal-left-label"></span></div>
+          <p><b id="kcal-eaten"></b> eaten<br>of <span id="kcal-target"></span></p>
+        </div>
+        <div class="macros">
+          <div id="protein-total">Protein<p></p><div class="bar"><i></i></div></div>
+          <div id="fat-total">Fat<p></p><div class="bar"><i></i></div></div>
+          <div id="carbs-total">Carbs<p></p><div class="bar"><i></i></div></div>
+        </div>
+      </section>
+
+      <ol id="entry-list" class="entry-list"></ol>
+      <p id="empty-day" class="empty" hidden>Nothing logged yet</p>
+    </div>
+
     <nav class="bottom-bar">
-      <button type="button" id="open-search" class="search-button">Search saved foods</button>
-      <button type="button" id="open-new-food" class="add-button" aria-label="Add a new food">+</button>
+      <button type="button" id="open-search" class="search-button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        Search saved foods
+      </button>
+      <button type="button" id="open-new-food" class="add-button" aria-label="Add a new food">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+      </button>
     </nav>
   </main>
 
   <main id="search-screen" hidden>
     <header class="screen-header">
+      <button type="button" class="back" aria-label="Back">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+      </button>
       <h1>Saved foods</h1>
-      <button type="button" class="cancel">Cancel</button>
     </header>
     <input id="search-text" type="search" placeholder="Search" aria-label="Search saved foods" autocomplete="off">
     <ul id="food-list" class="food-list"></ul>
@@ -35,29 +61,31 @@
 
   <main id="food-screen" hidden>
     <header class="screen-header">
-      <h1>Add food</h1>
-      <button type="button" class="cancel">Cancel</button>
+      <button type="button" class="back" aria-label="Back">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+      </button>
+      <h1>Add to <span id="form-day"></span></h1>
     </header>
     <form id="food-form" novalidate autocomplete="off">
-      <p id="form-error" class="message bad" role="alert" hidden></p>
+      <p id="form-error" class="message" role="alert" hidden></p>
 
-      <div class="field">
-        <label for="name">Name</label>
-        <input id="name" name="name" type="text">
+      <section class="card">
+        <label class="box">Food name <input name="name" type="text" aria-describedby="name-error"></label>
         <p class="error" id="name-error"></p>
         <button type="button" id="use-saved" class="secondary" hidden>Use the saved one</button>
-      </div>
+      </section>
 
-      <fieldset id="unit-choice" class="choice">
-        <legend>Values are per 100</legend>
-        <label><input type="radio" name="unit" value="g" checked><span>g</span></label>
-        <label><input type="radio" name="unit" value="ml"><span>ml</span></label>
-      </fieldset>
+      <section class="card">
+        <div class="card-heading">
+          <h2>Label values per 100 <span id="label-unit">g</span></h2>
+          <fieldset id="unit-choice" class="choice" aria-label="Unit">
+            <label><input type="radio" name="unit" value="g" checked><span>g</span></label>
+            <label><input type="radio" name="unit" value="ml"><span>ml</span></label>
+          </fieldset>
+        </div>
 
-      <div class="field">
-        <label for="energy">Energy</label>
         <div class="energy-row">
-          <input id="energy" name="energy" type="text" inputmode="decimal">
+          <label class="box">Energy <input name="energy" type="text" inputmode="decimal" aria-describedby="energy-error"></label>
           <fieldset id="energy-unit-choice" class="choice" aria-label="Energy unit">
             <label><input type="radio" name="energyUnit" value="kJ" checked><span>kJ</span></label>
             <label><input type="radio" name="energyUnit" value="kcal"><span>kcal</span></label>
@@ -65,50 +93,47 @@
         </div>
         <p id="kcal-result" class="hint"></p>
         <p class="error" id="energy-error"></p>
-      </div>
 
-      <div class="macro-row">
-        <div class="field">
-          <label for="protein">Protein (g)</label>
-          <input id="protein" name="protein" type="text" inputmode="decimal">
-          <p class="error" id="protein-error"></p>
+        <div class="three-columns">
+          <div>
+            <label class="box">Protein g <input name="protein" type="text" inputmode="decimal" aria-describedby="protein-error"></label>
+            <p class="error" id="protein-error"></p>
+          </div>
+          <div>
+            <label class="box">Fat g <input name="fat" type="text" inputmode="decimal" aria-describedby="fat-error"></label>
+            <p class="error" id="fat-error"></p>
+          </div>
+          <div>
+            <label class="box">Carbs g <input name="carbs" type="text" inputmode="decimal" aria-describedby="carbs-error"></label>
+            <p class="error" id="carbs-error"></p>
+          </div>
         </div>
-        <div class="field">
-          <label for="fat">Fat (g)</label>
-          <input id="fat" name="fat" type="text" inputmode="decimal">
-          <p class="error" id="fat-error"></p>
-        </div>
-        <div class="field">
-          <label for="carbs">Carbs (g)</label>
-          <input id="carbs" name="carbs" type="text" inputmode="decimal">
-          <p class="error" id="carbs-error"></p>
-        </div>
-      </div>
+        <p id="macro-result" class="hint"></p>
+      </section>
 
-      <div class="field">
-        <label for="amount">Amount you're eating (<span id="amount-unit">g</span>)</label>
-        <input id="amount" name="amount" type="text" inputmode="decimal">
-        <p class="error" id="amount-error"></p>
-      </div>
-
-      <div class="field">
-        <label for="when">When</label>
-        <input id="when" name="when" type="datetime-local">
-        <p id="when-hint" class="hint">Now, unless you change it</p>
-      </div>
+      <section class="card">
+        <h2>How much did you have?</h2>
+        <div class="two-columns">
+          <div>
+            <label class="box"><span id="amount-unit">Grams</span> <input name="amount" type="text" inputmode="decimal" aria-describedby="amount-error"></label>
+            <p class="error" id="amount-error"></p>
+          </div>
+          <label class="box"><span id="time-label">Time (now)</span> <input name="time" type="time"></label>
+        </div>
+        <p id="entry-result" class="entry-result" hidden><span><b id="entry-kcal"></b> kcal</span><span id="entry-macros"></span></p>
+      </section>
 
       <button type="submit" class="primary">Log it</button>
     </form>
   </main>
 
-  <!-- A blank card. js/app.js copies it once for each entry. -->
+  <!-- A blank row. js/app.js copies it once for each entry. -->
   <template id="entry-template">
     <li class="entry">
-      <time class="entry-time"></time>
-      <div class="entry-card">
-        <strong class="entry-name"></strong>
-        <span class="entry-values"></span>
-      </div>
+      <strong class="entry-name"></strong>
+      <span class="entry-kcal"></span>
+      <span class="entry-details"></span>
+      <span class="entry-macros"></span>
     </li>
   </template>
 

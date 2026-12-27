@@ -2,20 +2,30 @@
 // The maths lives in calculations.js and the saving in storage.js.
 
 import {
-  dayOf, entriesForDay, findFoodByName, formatDay, formatGrams, formatKcal,
-  kjToKcal, readAmount, readFood, readNumber, searchFoods, timeOf,
-  toLocalDateTime, valuesForAmount,
+  chooseEatenAt, dayOf, daysToShow, entriesForDay, findFoodByName, formatDay,
+  formatGrams, formatWeekday, formatWhole, kcalFromMacros, kjToKcal, progress,
+  readAmount, readFood, readNumber, readPer100, searchFoods, timeOf,
+  toLocalDateTime, totalOf, valuesForAmount,
 } from "./calculations.js";
 import { loadData, logNewFood, logSavedFood } from "./storage.js";
+
+// Fixed for now. Settings (step 1A.3) will make these editable.
+const TARGETS = { kcal: 1816, protein: 156, fat: 60, carbs: 161 };
 
 const byId = (id) => document.getElementById(id);
 const form = byId("food-form");
 const NUTRIENT_FIELDS = ["energy", "protein", "fat", "carbs"];
 const ALL_FIELDS = ["name", ...NUTRIENT_FIELDS, "amount"];
 
+let today = currentDay();
+let shownDay = today; // the day page being looked at
 let pickedFood = null; // the saved food being logged, or null for a new one
-let timeWasPicked = false; // true once the owner changes "When"
+let timeWasPicked = false; // true once the owner changes the time
 let alreadyLogged = false; // stops a double tap making two entries
+
+function currentDay() {
+  return dayOf(toLocalDateTime(new Date()));
+}
 
 // ---------- Moving between screens ----------
 
@@ -25,62 +35,96 @@ function showScreen(id) {
 }
 
 // Adds a step to the browser history, so the phone's Back button
-// returns to Today and does not close the app.
-function leaveToday() {
-  hideMessage();
+// returns to the day page and does not close the app.
+function leaveDay() {
+  if (shownDay === today) shownDay = today = currentDay();
   history.pushState({}, "");
 }
 
-function goBackToToday() {
+function goBackToDay() {
   history.back(); // sets off "popstate" below
 }
 
-window.addEventListener("popstate", showToday);
+window.addEventListener("popstate", () => showDay(shownDay));
 
-// ---------- Today ----------
+// ---------- The day page ----------
 
-function showToday() {
-  showScreen("today-screen");
-  const today = dayOf(toLocalDateTime(new Date()));
-  byId("today-heading").textContent = formatDay(today);
+function showDay(day) {
+  shownDay = day;
+  showScreen("day-screen");
+  byId("day-heading").textContent = formatDay(day);
 
   const data = loadOrExplain();
+  byId("day-content").hidden = !data;
   if (!data) return;
-  const entries = entriesForDay(data.entries, today);
-  byId("entry-list").replaceChildren(...entries.map(makeEntryCard));
+  const entries = entriesForDay(data.entries, day);
+  showStrip(data.entries);
+  showTotals(totalOf(entries));
+  byId("entry-list").replaceChildren(...entries.map(makeEntryRow));
   byId("empty-day").hidden = entries.length > 0;
 }
 
-function makeEntryCard(entry) {
-  const card = byId("entry-template").content.cloneNode(true);
+function showStrip(entries) {
+  const buttons = daysToShow(entries, today).map((day) => makeDayButton(day, entriesForDay(entries, day)));
+  byId("day-strip").replaceChildren(...buttons);
+  const shown = byId("day-strip").querySelector("[aria-current]");
+  shown.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+function makeDayButton(day, entries) {
+  const { kcal } = totalOf(entries);
+  const button = document.createElement("button");
+  button.type = "button";
+  button.setAttribute("aria-label", `${formatDay(day)}, ${formatWhole(kcal)} kcal`);
+  if (day === shownDay) button.setAttribute("aria-current", "date");
+  button.addEventListener("click", () => showDay(day));
+
+  const ring = document.createElement("span");
+  ring.className = "ring";
+  ring.style.setProperty("--progress", progress(kcal, TARGETS.kcal));
+  const number = document.createElement("b");
+  number.textContent = Number(day.slice(8));
+  ring.append(number);
+  button.append(formatWeekday(day), ring);
+  return button;
+}
+
+function showTotals(total) {
+  const left = Math.round(TARGETS.kcal - total.kcal);
+  byId("kcal-left").textContent = formatWhole(Math.abs(left));
+  byId("kcal-left-label").textContent = left < 0 ? "kcal over" : "kcal left";
+  byId("kcal-eaten").textContent = formatWhole(total.kcal);
+  byId("kcal-target").textContent = formatWhole(TARGETS.kcal);
+
+  for (const macro of ["protein", "fat", "carbs"]) {
+    const box = byId(`${macro}-total`);
+    box.querySelector("p").textContent = `${formatWhole(total[macro])} / ${TARGETS[macro]} g`;
+    box.querySelector("i").style.width = `${progress(total[macro], TARGETS[macro]) * 100}%`;
+  }
+}
+
+function makeEntryRow(entry) {
+  const row = byId("entry-template").content.cloneNode(true);
   const values = valuesForAmount(entry.per100, entry.amount);
-  card.querySelector(".entry-time").textContent = timeOf(entry.eatenAt);
-  card.querySelector(".entry-name").textContent = entry.foodName;
-  card.querySelector(".entry-values").textContent =
-    `${describeValues(values)} • ${entry.amount} ${entry.unit}`;
-  return card;
+  row.querySelector(".entry-name").textContent = entry.foodName;
+  row.querySelector(".entry-kcal").textContent = `${formatWhole(values.kcal)} kcal`;
+  row.querySelector(".entry-details").textContent = `${timeOf(entry.eatenAt)}, ${entry.amount} ${entry.unit}`;
+  row.querySelector(".entry-macros").textContent = describeMacros(values);
+  return row;
 }
 
-function describeValues({ kcal, protein, fat, carbs }) {
-  return `${formatKcal(kcal)} kcal  ${formatGrams(protein)}P ${formatGrams(fat)}F ${formatGrams(carbs)}C`;
+function describeMacros({ protein, fat, carbs }) {
+  return `${formatGrams(protein)}P ${formatGrams(fat)}F ${formatGrams(carbs)}C`;
 }
 
-function showMessage(text, isBad = false) {
-  const message = byId("message");
-  message.textContent = text;
-  message.classList.toggle("bad", isBad);
-  message.hidden = false;
-}
-
-function hideMessage() {
-  byId("message").hidden = true;
-}
-
+// Returns the saved data, or shows a message and returns null if it is damaged.
 function loadOrExplain() {
   try {
-    return loadData();
+    const data = loadData();
+    byId("message").hidden = true;
+    return data;
   } catch {
-    showMessage("Your saved data can't be read. Nothing has been changed or deleted.", true);
+    byId("message").hidden = false;
     return null;
   }
 }
@@ -89,7 +133,7 @@ function loadOrExplain() {
 
 function openSearch() {
   if (!loadOrExplain()) return;
-  leaveToday();
+  leaveDay();
   byId("search-text").value = "";
   showFoods();
   showScreen("search-screen");
@@ -109,7 +153,7 @@ function makeFoodButton(food) {
   const name = document.createElement("strong");
   name.textContent = food.name;
   const values = document.createElement("span");
-  values.textContent = `${describeValues(food.per100)} per 100 ${food.unit}`;
+  values.textContent = `${formatWhole(food.per100.kcal)} kcal, ${describeMacros(food.per100)} per 100 ${food.unit}`;
 
   const button = document.createElement("button");
   button.type = "button";
@@ -125,7 +169,7 @@ function makeFoodButton(food) {
 
 function openNewFood() {
   if (!loadOrExplain()) return;
-  leaveToday();
+  leaveDay();
   openForm();
 }
 
@@ -137,8 +181,8 @@ function openForm({ food = null, name = "" } = {}) {
   alreadyLogged = false;
   form.elements.name.value = name;
   form.elements.energyUnit.value = loadData().energyUnit;
-  form.elements.when.value = toLocalDateTime(new Date());
-  byId("when-hint").hidden = false;
+  form.elements.time.value = timeOf(toLocalDateTime(new Date()));
+  byId("form-day").textContent = formatDay(shownDay);
   setPickedFood(food);
   showScreen("food-screen");
   const firstBox = food ? "amount" : name ? "energy" : "name";
@@ -152,7 +196,7 @@ function setPickedFood(food) {
     form.elements.name.value = food.name;
     form.elements.unit.value = food.unit;
     form.elements.energyUnit.value = "kcal";
-    form.elements.energy.value = formatKcal(food.per100.kcal);
+    form.elements.energy.value = formatWhole(food.per100.kcal);
     for (const field of ["protein", "fat", "carbs"]) {
       form.elements[field].value = formatGrams(food.per100[field]);
     }
@@ -163,11 +207,34 @@ function setPickedFood(food) {
   updateLabels();
 }
 
+// Keeps the units and the worked-out numbers up to date while typing.
 function updateLabels() {
-  byId("amount-unit").textContent = form.elements.unit.value;
-  const { value } = readNumber(form.elements.energy.value);
-  const showResult = form.elements.energyUnit.value === "kJ" && value !== undefined;
-  byId("kcal-result").textContent = showResult ? `= ${formatKcal(kjToKcal(value))} kcal` : "";
+  const typed = Object.fromEntries(new FormData(form));
+  const unit = form.elements.unit.value; // read directly, because FormData skips locked choices
+  byId("label-unit").textContent = unit;
+  byId("amount-unit").textContent = unit === "g" ? "Grams" : "Millilitres";
+  byId("time-label").textContent = shownDay === today && !timeWasPicked ? "Time (now)" : "Time";
+
+  const energy = readNumber(typed.energy).value;
+  const showKcal = typed.energyUnit === "kJ" && energy !== undefined;
+  byId("kcal-result").textContent = showKcal ? `= ${formatWhole(kjToKcal(energy))} kcal` : "";
+
+  const [protein, fat, carbs] = ["protein", "fat", "carbs"].map((field) => readNumber(typed[field]).value);
+  const hasMacros = ![protein, fat, carbs].includes(undefined);
+  byId("macro-result").textContent = hasMacros
+    ? `These macros add up to about ${formatWhole(kcalFromMacros({ protein, fat, carbs }))} kcal`
+    : "";
+
+  showEntryResult(pickedFood?.per100 ?? readPer100(typed).per100, readAmount(typed.amount).value);
+}
+
+function showEntryResult(per100, amount) {
+  const isReady = Boolean(per100 && amount);
+  byId("entry-result").hidden = !isReady;
+  if (!isReady) return;
+  const values = valuesForAmount(per100, amount);
+  byId("entry-kcal").textContent = formatWhole(values.kcal);
+  byId("entry-macros").textContent = describeMacros(values);
 }
 
 function showErrors(errors) {
@@ -211,13 +278,15 @@ function logIt(event) {
     if (Object.keys(errors).length > 0) return;
 
     const now = toLocalDateTime(new Date());
-    const eatenAt = timeWasPicked && typed.when ? typed.when : now;
+    const pickedTime = timeWasPicked ? typed.time : "";
+    const eatenAt = chooseEatenAt({ day: shownDay, isToday: shownDay === today, pickedTime, now });
     if (pickedFood) logSavedFood(pickedFood, amount, eatenAt);
     else logNewFood(food, amount, eatenAt, typed.energyUnit);
 
     alreadyLogged = true;
-    if (dayOf(eatenAt) !== dayOf(now)) showMessage(`${food.name} logged to ${formatDay(dayOf(eatenAt))}`);
-    goBackToToday();
+    today = dayOf(now);
+    shownDay = dayOf(eatenAt); // show the page the food landed on
+    goBackToDay();
   } catch {
     byId("form-error").textContent = "Not saved. The phone's storage could not be used.";
     byId("form-error").hidden = false;
@@ -240,19 +309,20 @@ byId("open-new-food").addEventListener("click", openNewFood);
 byId("search-text").addEventListener("input", showFoods);
 byId("new-from-search").addEventListener("click", () => openForm({ name: byId("search-text").value.trim() }));
 byId("use-saved").addEventListener("click", useSavedFood);
-for (const button of document.querySelectorAll(".cancel")) button.addEventListener("click", goBackToToday);
+for (const button of document.querySelectorAll(".back")) button.addEventListener("click", goBackToDay);
 
+form.elements.time.addEventListener("input", () => {
+  timeWasPicked = form.elements.time.value !== "";
+});
 form.addEventListener("submit", logIt);
 form.addEventListener("input", updateLabels);
 form.addEventListener("input", clearError);
-form.elements.when.addEventListener("input", () => {
-  timeWasPicked = form.elements.when.value !== "";
-  byId("when-hint").hidden = timeWasPicked;
-});
 
 // If the app was left open overnight, move on to the new day.
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && !byId("today-screen").hidden) showToday();
+  if (document.hidden || byId("day-screen").hidden || today === currentDay()) return;
+  today = currentDay();
+  showDay(today);
 });
 
-showToday();
+showDay(today);

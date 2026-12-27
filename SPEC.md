@@ -12,7 +12,8 @@
 |---|---|---|
 | 1A.1 | Add a food by hand and log it, or pick a saved food | An entry shows on Today with the right macros |
 | 1A.1b | Put online with GitHub Pages | It opens in Chrome on the phone |
-| 1A.2 | Today: totals, edit, delete, other days, edit a saved food, rough meals, amounts by slice or spoon | A full day can be logged and corrected, including a meal out |
+| 1A.1c | Light theme, day strip, daily totals, time-only form | Pork mince plus sourdough shows 482 kcal, and food can be logged to a past day |
+| 1A.2 | Edit, delete, edit a saved food, rough meals, amounts by slice or spoon | A full day can be logged and corrected, including a meal out |
 | 1A.3 | Settings: targets, backup, restore | A backup restores everything after the data is cleared |
 | 1A.4 | Add to home screen, open offline | It opens on the phone in flight mode |
 | 1B.1 | Barcode scan and lookup | A known product fills in its values |
@@ -22,13 +23,18 @@
 ## Screens
 
 ```
-TODAY
-SUN, 27 DEC
-[strip of days]                      (1A.2)
-kcal 0/1816  P 0/156  F 0/60  C 0/161 (1A.2)
-------------------------------------
-12:42  Pork mince
-       262 kcal  42P 10F 2C - 200 g
+DAY PAGE
+Sunday 27 Dec
+Mon Tue Wed Thu Fri Sat Sun     swipe for older days
+21  22  23  24  25  26  27      ring = kcal eaten that day
++----------------------------------+
+| 1,334 kcal left       482 eaten  |
+|                       of 1,816   |
+| Protein     Fat       Carbs      |
+| 49/156 g    11/60 g   44/161 g   |
++----------------------------------+
+Pork mince               262 kcal
+12:42, 200 g           42P 10F 2C
 ------------------------------------
 [Search saved foods   (scan 1B.1)] [+]
 
@@ -38,12 +44,16 @@ Pork mince       131 kcal per 100 g
 [Type a new food]
 
 ADD FOOD (from +, or after picking a saved food)
-Name [______]
-Per 100 [g|ml]
-Energy [____] [kJ|kcal]   = __ kcal
+Add to Sunday 27 Dec
+Food name [______]
+Label values per 100 g          [g|ml]
+Energy [____] = __ kcal      [kJ|kcal]
 P __ F __ C __
-Amount [___]    When [now]
-[Log it]  [Cancel]
+These macros add up to about __ kcal
+How much did you have?
+Grams [___]   Time (now) [__:__]
+262 kcal                 42P 10F 2C
+[Log it]
 
 ROUGH MEAL (1A.2)
 Name [______]
@@ -72,7 +82,11 @@ Targets  kcal __  P __  F __  C __
 ## Rules
 
 - Entry value = per-100 value x amount / 100. Store full precision and round only on screen.
-- Time is stamped when the entry is saved, not when the form opens. The owner can pick another date and time, and the picked date decides which day it belongs to.
+- Time is stamped when the entry is saved, not when the form opens. The day comes from the page being looked at, and the form only asks for the time. A picked time belongs to that day. If no time is picked on today's page and midnight has passed, the entry goes to the new day.
+- The day strip goes back four weeks, or to the first entry if that is longer ago. Future days cannot be picked.
+- Over the target, the bars stay full and the total says "kcal over".
+- Energy estimated from macros = protein x 4 + fat x 9 + carbs x 4. It is only a guide and never blocks saving.
+- The app is always light. All its colours are at the top of `styles.css`.
 - A day runs from midnight to midnight in the phone's local time, never UTC. Travelling does not move past entries.
 - Editing a saved food does not change past entries.
 - Protein, fat, carbs, kcal, name and amount are required. Zero is allowed for nutrients. Blank is not treated as zero. Negative numbers are rejected, and the amount must be above zero.
